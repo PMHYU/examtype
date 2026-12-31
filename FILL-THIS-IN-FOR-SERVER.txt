@@ -1,0 +1,107 @@
+===========================================================================
+ ExamType — server setup values
+===========================================================================
+To run ExamType on a server, create a file named ".env.local" in the project
+folder and put these lines in it, filling the blanks.
+
+- The values under "FILL THESE IN" are the ones you must provide (your own
+  database, email, etc.). The SECRET ones give full access to your accounts —
+  keep them private and NEVER put them in GitHub.
+- The values under "ALREADY SET" are filled in for you. Change them only if
+  you want to.
+===========================================================================
+
+
+# --------------------------------------------------------------------------
+# FILL THESE IN  (your own services)
+# --------------------------------------------------------------------------
+
+# --- Supabase (Project Settings -> API Keys) ---
+# Project URL, e.g. https://abcdefgh.supabase.co  (no /rest/v1 on the end)
+NEXT_PUBLIC_SUPABASE_URL=
+# Public key: the "publishable" key (sb_publishable_...) or legacy "anon" key
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# SECRET key: the "secret" key (sb_secret_...) or legacy "service_role" key.
+# SERVER ONLY — full access to the whole database. Never share or commit it.
+SUPABASE_SERVICE_ROLE_KEY=
+
+# --- Email (the account that sends the result PDFs) ---
+# A Gmail account with 2-Step Verification on and an App Password, or your SMTP.
+GMAIL_USER=
+# SECRET — the Gmail App Password (or SMTP password).
+GMAIL_APP_PASSWORD=
+
+# --- App ---
+# The address this server runs at, e.g. https://exams.yourschool.ma
+APP_BASE_URL=
+# Shown in the PDF header (your school's name).
+SCHOOL_NAME=
+# SECRET — a long random string the scheduler sends when calling /api/cron/*.
+# Generate one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+CRON_SECRET=
+
+# --- Admin access during an exam (tech office etc.) ---
+# Lets these people turn the exam lock off on a student's screen. They type the
+# code on its own line in the answer, press Enter, then sign in with their email
+# and the password. Each use, and each wrong try, is listed in that student's
+# result PDF.
+# Leave any of the three empty to switch admin access off completely.
+# Use only letters, numbers and dashes in the password and the code.
+# Emails allowed to use it, separated by commas.
+ADMIN_EMAILS=
+# SECRET: at least 12 characters. Do not reuse a password from anywhere else.
+ADMIN_ACCESS_PASSWORD=
+# SECRET: starts with a dash, then at least 7 more characters, no spaces.
+ADMIN_ACCESS_CODE=
+
+
+# --------------------------------------------------------------------------
+# ALREADY SET  (change only if you want)
+# --------------------------------------------------------------------------
+
+# Time zone for dates/times in the app, PDFs and emails.
+SCHOOL_TIMEZONE=Africa/Casablanca
+
+# Exam sessions and PDFs older than this (days) are deleted automatically.
+RETENTION_DAYS=90
+
+
+===========================================================================
+ Exam-device tip (important)
+===========================================================================
+On the computers students sit the exam on, turn OFF sleep / screen-off in the
+OS power settings (set "turn off screen" and "sleep" to Never, or at least
+longer than your exams). If a screen sleeps mid-exam the browser reports the
+page as hidden; the app keeps the screen awake while an exam is open to prevent
+this, but disabling sleep on the device is the reliable safeguard.
+===========================================================================
+
+
+===========================================================================
+ After filling it in:
+   1. Save it as  .env.local  in the project folder.
+   2. Run the SQL files in  supabase/migrations/  on the database (in order),
+      EXCEPT  ..._cron.sql  — that one comes last (step 5).
+   3. In the Supabase dashboard, go to  Authentication -> Sign In / Providers
+      -> Email . Keep "Email" enabled and turn OFF "Confirm email".
+      (New Supabase projects have it ON. If you skip this, teachers can't
+      create their accounts: sign-up waits for a confirmation email that
+      Supabase's built-in mailer usually won't deliver.)
+   4. Build and start. First, if the project folder contains a  .next  or
+      node_modules  folder, delete them: they are leftovers from another
+      computer (.next even holds that computer's database address). Both are
+      recreated automatically by the commands below:
+        npm install  ->  npm run build  ->  npm start
+   5. Scheduled jobs (auto-submit when time runs out + 90-day cleanup).
+      Do this only once the app has its public URL (the database calls it).
+      First, in the Supabase SQL Editor, store two secrets in Vault, with
+      your own values, each on ONE line:
+        delete from vault.secrets where name in ('examtype_app_url', 'examtype_cron_secret');
+        select vault.create_secret('https://your-app-address', 'examtype_app_url');
+        select vault.create_secret('<your CRON_SECRET>', 'examtype_cron_secret');
+      Then run  supabase/migrations/20261101000300_cron.sql . It creates:
+        examtype-sweep    every minute  -> /api/cron/sweep
+        examtype-cleanup  daily 03:00   -> /api/cron/cleanup
+      Re-running either part is safe (it replaces, it doesn't duplicate).
+===========================================================================

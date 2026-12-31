@@ -1,0 +1,20 @@
+@import "tailwindcss";
+
+.answer-editor {
+  outline: none;
+  min-height: 60vh;
+  white-space: pre-wrap;
+  tab-size: 4;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  -webkit-user-drag: none;
+}
+.answer-editor p {
+  margin: 0 0 0.75em;
+}
+
+@media print {
+  body:has(.exam-room) {
+    display: none !important;
+  }
+}
